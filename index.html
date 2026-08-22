@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Access Reward</title>
+<style>
+  :root{
+    --bg: #000;
+    --line: #1c1c1c;
+    --accent: #d9d9d9;
+    --danger: #ff2b2b;
+    --ok: #e8e8e8;
+  }
+  *{ box-sizing: border-box; }
+  html, body{
+    margin:0; padding:0; width:100%; height:100%;
+    background: var(--bg);
+    overflow:hidden;
+    font-family: 'Courier New', Consolas, monospace;
+  }
+
+  /* ---------- REWARD SCREEN ---------- */
+  #rewardScreen{
+    position:fixed; inset:0;
+    background: radial-gradient(ellipse at center, #0d0d0d 0%, #000 75%);
+    display:flex; align-items:center; justify-content:center;
+    opacity:0;
+    transition: opacity 1.6s ease;
+    pointer-events:none;
+    z-index:1;
+    text-align:center;
+    padding: 24px;
+  }
+  #rewardScreen.show{ opacity:1; pointer-events:auto; }
+
+  .reward-title{
+    color: #f0f0f0;
+    font-size: clamp(22px, 5vw, 40px);
+    letter-spacing: 2px;
+    line-height: 1.4;
+    max-width: 640px;
+    text-shadow: 0 0 24px rgba(255,255,255,0.15);
+  }
+  .reward-sub{
+    margin-top: 18px;
+    color: #666;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* ---------- KEYPAD OVERLAY ---------- */
+  #lockScreen{
+    position:fixed; inset:0;
+    z-index:10;
+    display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at center, #0d0d0d 0%, #000 75%);
+    transition: opacity 0.9s ease, visibility 0.9s;
+  }
+  #lockScreen.hidden{
+    opacity:0;
+    visibility:hidden;
+  }
+
+  .panel{
+    width: 300px;
+    padding: 28px 26px 32px;
+    background: linear-gradient(180deg, #0f0f0f, #070707);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px #000, 0 20px 60px rgba(0,0,0,0.8), 0 0 40px rgba(255,255,255,0.02);
+    text-align:center;
+  }
+
+  .title{
+    color: #7a7a7a;
+    letter-spacing: 4px;
+    font-size: 11px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  .subtitle{
+    color: #3a3a3a;
+    font-size: 10px;
+    letter-spacing: 2px;
+    margin-bottom: 20px;
+  }
+
+  .dots{
+    display:flex;
+    justify-content:center;
+    gap: 16px;
+    margin-bottom: 24px;
+    height: 18px;
+  }
+  .dot{
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    background: transparent;
+    transition: background 0.15s, box-shadow 0.15s, border-color .15s;
+  }
+  .dot.filled{
+    background: var(--ok);
+    border-color: var(--ok);
+    box-shadow: 0 0 10px rgba(255,255,255,0.5);
+  }
+
+  .dots.error .dot{
+    border-color: var(--danger);
+  }
+  .dots.error .dot.filled{
+    background: var(--danger);
+    border-color: var(--danger);
+    box-shadow: 0 0 12px rgba(255,43,43,0.7);
+  }
+
+  @keyframes shake{
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-4px); }
+    40%, 60% { transform: translateX(4px); }
+  }
+  .panel.shake{ animation: shake 0.5s; }
+
+  .keys{
+    display:grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .key{
+    padding: 14px 0;
+    background: #111;
+    border: 1px solid #222;
+    border-radius: 8px;
+    color: var(--accent);
+    font-size: 16px;
+    letter-spacing: 1px;
+    cursor:pointer;
+    user-select:none;
+    transition: background 0.12s, transform 0.08s, border-color .12s;
+  }
+  .key:hover{ background:#171717; border-color:#333; }
+  .key:active{ transform: scale(0.94); background:#000; }
+
+  .key.func{
+    color:#666;
+    font-size: 12px;
+  }
+
+  .status{
+    margin-top: 18px;
+    min-height: 14px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: #444;
+  }
+  .status.err{ color: var(--danger); }
+  .status.ok{ color: #cfcfcf; }
+
+  /* fullscreen flash on success */
+  #flash{
+    position:fixed; inset:0;
+    background:#fff;
+    opacity:0;
+    pointer-events:none;
+    z-index:20;
+  }
+  #flash.go{
+    animation: flashPop 0.5s ease-out forwards;
+  }
+  @keyframes flashPop{
+    0%{ opacity:0; }
+    15%{ opacity:1; }
+    100%{ opacity:0; }
+  }
+</style>
+</head>
+<body>
+
+  <div id="rewardScreen">
+    <div>
+      <div class="reward-title">send this to me for a reward</div>
+      <div class="reward-sub">access granted</div>
+    </div>
+  </div>
+
+  <div id="flash"></div>
+
+  <div id="lockScreen">
+    <div class="panel" id="panel">
+      <div class="title">Restricted Access</div>
+      <div class="subtitle">ENTER 4-DIGIT CODE</div>
+
+      <div class="dots" id="dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+
+      <div class="keys" id="keys">
+        <div class="key" data-k="1">1</div>
+        <div class="key" data-k="2">2</div>
+        <div class="key" data-k="3">3</div>
+        <div class="key" data-k="4">4</div>
+        <div class="key" data-k="5">5</div>
+        <div class="key" data-k="6">6</div>
+        <div class="key" data-k="7">7</div>
+        <div class="key" data-k="8">8</div>
+        <div class="key" data-k="9">9</div>
+        <div class="key func" data-k="clear">CLEAR</div>
+        <div class="key" data-k="0">0</div>
+        <div class="key func" data-k="back">⌫</div>
+      </div>
+
+      <div class="status" id="status">&nbsp;</div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // ---- CONFIGURE THE CODE HERE ----
+  const CODE = "1313";
+  // ----------------------------------
+
+  let entered = "";
+  const dotsEl = document.getElementById('dots');
+  const dots = [...dotsEl.querySelectorAll('.dot')];
+  const statusEl = document.getElementById('status');
+  const panel = document.getElementById('panel');
+  const lockScreen = document.getElementById('lockScreen');
+  const flash = document.getElementById('flash');
+  const rewardScreen = document.getElementById('rewardScreen');
+
+  function renderDots(){
+    dots.forEach((d, i) => d.classList.toggle('filled', i < entered.length));
+  }
+
+  function setStatus(msg, cls){
+    statusEl.textContent = msg || '\u00A0';
+    statusEl.className = 'status' + (cls ? ' ' + cls : '');
+  }
+
+  function pressKey(k){
+    if(k === 'clear'){
+      entered = '';
+      renderDots();
+      setStatus('');
+      dotsEl.classList.remove('error');
+      return;
+    }
+    if(k === 'back'){
+      entered = entered.slice(0, -1);
+      renderDots();
+      dotsEl.classList.remove('error');
+      setStatus('');
+      return;
+    }
+    if(entered.length >= 4) return;
+    entered += k;
+    renderDots();
+
+    if(entered.length === 4){
+      setTimeout(checkCode, 150);
+    }
+  }
+
+  function checkCode(){
+    if(entered === CODE){
+      unlock();
+    }else{
+      fail();
+    }
+  }
+
+  function fail(){
+    dotsEl.classList.add('error');
+    panel.classList.add('shake');
+    setStatus('ACCESS DENIED', 'err');
+    setTimeout(() => {
+      panel.classList.remove('shake');
+      entered = '';
+      renderDots();
+    }, 500);
+  }
+
+  function unlock(){
+    setStatus('ACCESS GRANTED', 'ok');
+    flash.classList.add('go');
+    setTimeout(() => {
+      lockScreen.classList.add('hidden');
+      rewardScreen.classList.add('show');
+    }, 350);
+  }
+
+  document.getElementById('keys').addEventListener('click', (e) => {
+    const el = e.target.closest('.key');
+    if(!el) return;
+    pressKey(el.dataset.k);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if(e.key >= '0' && e.key <= '9') pressKey(e.key);
+    else if(e.key === 'Backspace') pressKey('back');
+    else if(e.key === 'Escape') pressKey('clear');
+  });
+})();
+</script>
+</body>
+</html>
